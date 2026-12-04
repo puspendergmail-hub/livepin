@@ -1729,7 +1729,7 @@ function MiniMap(el,lat,lng,z){
   el.classList.add("mm");
   const layer=document.createElement("div");layer.className="mm-l";el.appendChild(layer);
   const mark=document.createElement("div");mark.className="mm-m";mark.hidden=true;el.appendChild(mark);
-  const att=document.createElement("div");att.className="mm-a";att.textContent="© OpenStreetMap © CARTO";el.appendChild(att);
+  const att=document.createElement("div");att.className="mm-a";att.innerHTML='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';el.appendChild(att);
   const zc=document.createElement("div");zc.className="mm-z";zc.innerHTML='<button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button>';el.appendChild(zc);
   const S={lat:lat,lng:lng,z:z,m:null,click:null,imgs:new Map(),raf:0};
   const clampLat=a=>Math.max(-85,Math.min(85,a)),wrap=o=>((o+180)%360+360)%360-180;
@@ -1742,8 +1742,9 @@ function MiniMap(el,lat,lng,z){
       for(let ty=Math.max(0,Math.floor(y0/T));ty<=Math.min(n-1,Math.floor((y0+h)/T));ty++){
         const wx=((tx%n)+n)%n,key=S.z+"/"+tx+"/"+ty;need.add(key);let im=S.imgs.get(key);
         if(!im){im=new Image();im.alt="";im.draggable=false;im.decoding="async";
-          im.onerror=function(){if(!this.dataset.f){this.dataset.f=1;this.src="https://tile.openstreetmap.org/"+S.z+"/"+wx+"/"+ty+".png"}else this.style.visibility="hidden"};
-          im.src="https://"+"abcd"[(wx+ty)%4]+".basemaps.cartocdn.com/rastertiles/voyager/"+S.z+"/"+wx+"/"+ty+R+".png";
+          im.onerror=function(){this.style.visibility="hidden"};
+          im.referrerPolicy="strict-origin-when-cross-origin";
+          im.src="https://tile.openstreetmap.org/"+S.z+"/"+wx+"/"+ty+".png";
           layer.appendChild(im);S.imgs.set(key,im)}
         im.style.transform="translate("+(tx*T-x0)+"px,"+(ty*T-y0)+"px)";
       }
