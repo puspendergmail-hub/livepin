@@ -98,6 +98,7 @@ button,input{font:inherit;color:inherit}
   .selCard .t{flex:1}
   .selCard .t b{display:block;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;font-family:Inter,sans-serif}
   .selCard .t span{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill[disabled]{opacity:.45}
   .pill{border:0;border-radius:99px;background:var(--p);color:#fff;font-weight:600;padding:0 20px;height:44px;cursor:pointer;font-family:Poppins,sans-serif}
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px}
   .chip{border:1.5px solid #dcd5fb;background:#fff;border-radius:99px;padding:0 14px;height:40px;font-weight:600;font-size:13.5px;cursor:pointer;color:var(--ink)}
@@ -119,7 +120,7 @@ button,input{font:inherit;color:inherit}
     <div class="card selCard">
       <svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true"><path d="M15 1C7.3 1 1 7 1 14.6 1 25 15 37 15 37s14-12 14-22.4C29 7 22.7 1 15 1z" fill="#ef3b36"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>
       <div class="t"><div class="lbl" id="selLbl">Selected Location</div><b id="selCoord">— , —</b><span id="selPlace">Tap the map or search a place</span></div>
-      <button class="pill" id="btnChange">Change</button>
+      <div style="display:flex;flex-direction:column;gap:6px"><button class="pill" id="btnQuick" disabled style="display:inline-flex;align-items:center;gap:6px;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button><button class="pill" id="btnChange" style="background:var(--lav);color:var(--p)">Change</button></div>
     </div>
     <div class="lbl">Link valid for</div>
     <div class="chips" id="expChips"><button class="chip" data-m="15">15 min</button><button class="chip on" data-m="60">1 hour</button><button class="chip" data-m="480">8 hours</button></div>
@@ -389,6 +390,19 @@ DEMO MODE  DEMO MODE</div><span class="dtag">DEMO MODE</span><b class="pop" styl
     <h2 id="gpsT">Location unavailable</h2>
     <p class="lbl" style="font-size:14.5px;margin:0" id="gpsMsg"></p>
     <div class="g2" style="margin-top:16px"><button class="btn sec" id="gpsHow">How to install</button><button class="btn pri" id="gpsPick">Pick on map</button></div>
+  </div>
+</div>
+<div class="scrim" id="qs" role="dialog" aria-modal="true" aria-labelledby="qsT">
+  <div class="sheet">
+    <h2 id="qsT" style="margin:0 0 2px">Share location</h2>
+    <div class="lbl" id="qsPlace" style="margin-bottom:14px"></div>
+    <div class="sgrid">
+      <a class="sg" id="qsWa" target="_blank" rel="noopener"><span style="background:#21b858"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 5 5.1-1.3A10 10 0 1 0 12 2z"/></svg></span>WhatsApp</a>
+      <a class="sg" id="qsTg" target="_blank" rel="noopener"><span style="background:#229ed9"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M21.5 3.5 2.8 10.7c-1.3.5-1.3 1.2-.2 1.6l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.7c.3-1.3-.5-1.9-1.4-1.5z"/></svg></span>Telegram</a>
+      <a class="sg" id="qsSms"><span style="background:#6a2cff"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M4 5h16v11H9l-5 4z"/></svg></span>SMS</a>
+      <button class="sg" id="qsCopy" type="button"><span style="background:#1b1740"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></span>Copy</button>
+    </div>
+    <button class="btn sec full" id="qsClose">Close</button>
   </div>
 </div>
 <div class="scrim" id="qrM" role="dialog" aria-modal="true" aria-labelledby="qrT">
@@ -1836,7 +1850,7 @@ function select(lat,lng,name,addr){
   hideRes();
   st.sel={lat:+fx(lat),lng:+fx(lng),name:name||"",addr:addr||""};
   place("sel",lat,lng,false,name?15:Math.max(st.maps.sel.getZoom(),5));
-  $("hint").hidden=true;$("selCoord").textContent=f4(lat)+", "+f4(lng);$("btnShareSel").disabled=false;
+  $("hint").hidden=true;$("selCoord").textContent=f4(lat)+", "+f4(lng);$("btnShareSel").disabled=false;$("btnQuick").disabled=false;
   if(name&&addr)$("selPlace").textContent=name;else{$("selPlace").textContent="Finding address…";revName(lat,lng,(n,full)=>{if(!st.sel)return;if(!st.sel.name)st.sel.name=n;st.sel.addr=full;$("selPlace").textContent=st.sel.name;if(location.hash==="#preview")preview()})}
 }
 $("btnChange").onclick=()=>{$("sQ").focus();$("hint").hidden=false;toast("Tap a new place on the map or search")};
@@ -1967,7 +1981,18 @@ $("btnQr").onclick=()=>{const s=st.sess;if(!s)return;$("qrBig").innerHTML=$("qr"
 $("qrClose").onclick=()=>$("qrM").classList.remove("on");$("qrM").onclick=e=>{if(e.target.id==="qrM")$("qrM").classList.remove("on")};
 $("btnCopy").onclick=()=>copy(linkFor(st.sess),"Link copied ✓");
 $("cpId").onclick=()=>copy(st.sess.id,"Location ID copied ✓");
-$("btnShare").onclick=()=>{const t=msgFor(st.sess);if(navigator.share&&!inFrame){navigator.share({title:"LivePin",text:t}).catch(()=>{})}else copy(t,"Message copied — paste it anywhere ✓")};
+const nativeShare=t=>{try{if(window.LivePinAndroid&&LivePinAndroid.share){LivePinAndroid.share(t);return true}}catch(e){}
+  if(navigator.share&&!inFrame){navigator.share({title:"LivePin",text:t}).catch(()=>{});return true}return false};
+$("btnShare").onclick=()=>{const t=msgFor(st.sess);if(!nativeShare(t))copy(t,"Message copied — paste it anywhere ✓")};
+function quickMsg(s){const g=gmap(s.lat,s.lng);return"📍 "+(st.name?st.name+" shared a location":"Location")+(s.name?" — "+s.name:"")+(s.addr&&s.addr!==s.name?"\n"+s.addr:"")+"\n\nOpen in Google Maps:\n"+g}
+$("btnQuick").onclick=()=>{const s=st.sel;if(!s)return toast("Choose a place first");const t=quickMsg(s);
+  if(nativeShare(t))return;
+  const g=gmap(s.lat,s.lng);$("qsPlace").textContent=(s.name||fx(s.lat)+", "+fx(s.lng));
+  $("qsWa").href="https://wa.me/?text="+encodeURIComponent(t);$("qsTg").href="https://t.me/share/url?url="+encodeURIComponent(g)+"&text="+encodeURIComponent(t);
+  $("qsSms").href="sms:"+(/iPhone|iPad|iPod/.test(navigator.userAgent)?"&":"?")+"body="+encodeURIComponent(t);
+  $("qsCopy").onclick=()=>{copy(t,"Copied — paste it in any chat ✓");$("qs").classList.remove("on")};$("qs").classList.add("on")};
+$("qsClose").onclick=()=>$("qs").classList.remove("on");$("qs").onclick=e=>{if(e.target.id==="qs")$("qs").classList.remove("on")};
+["qsWa","qsTg","qsSms"].forEach(id=>$(id).addEventListener("click",()=>setTimeout(()=>$("qs").classList.remove("on"),300)));
 
 /* ---------- history ---------- */
 function history(){

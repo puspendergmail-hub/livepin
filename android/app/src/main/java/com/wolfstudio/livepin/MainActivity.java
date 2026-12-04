@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -41,6 +42,8 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setGeolocationEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(true);
+
+        web.addJavascriptInterface(new Bridge(), "LivePinAndroid");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -77,6 +80,23 @@ public class MainActivity extends Activity {
             web.restoreState(state);
         } else {
             web.loadUrl(startUrl(getIntent()));
+        }
+    }
+
+    /** Lets the LivePin page open Android's share sheet (WhatsApp, Telegram, Messages…). */
+    private class Bridge {
+        @JavascriptInterface
+        public void share(final String text) {
+            if (text == null || text.length() > 4000) return;
+            runOnUiThread(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_TEXT, text);
+                try {
+                    startActivity(Intent.createChooser(send, "Share location"));
+                } catch (Exception ignored) {
+                }
+            });
         }
     }
 
