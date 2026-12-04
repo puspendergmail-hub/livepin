@@ -1,0 +1,89 @@
+rules_version = '2';
+
+// LivePin — Firestore Security Rules (no login / no Firebase Auth)
+//
+// How access works without accounts:
+//  • Every share lives at /shares/{shareId}. shareId is a 24-character random token
+//    (about 142 bits), so it can't be guessed. Knowing the link means you were invited.
+//  • Nobody can list or search shares. A share can only be read by its exact ID,
+//    and only until it expires.
+//  • Only the sender's phone can change a share. The document stores h = SHA-256(secret).
+//    To update, the sender must send p = that secret, together with a NEW hash h for a NEW secret.
+//    The secret that was just revealed is useless afterwards, so receivers (who can read p) can never write.
+//  • Expiry is checked on every read and write. Old documents can be deleted automatically
+//    with a Firestore TTL policy on the field `expiresAt`.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /shares/{shareId} {
+
+      function allowedKeys() {
+        return ['lid', 'mode', 'name', 'addr', 'by', 'lat', 'lng', 'active',
+                'createdAt', 'updatedAt', 'expiresAt', 'h', 'p'];
+      }
+
+      function validLocation(d) {
+        return (d.lat == null && d.lng == null)
+          || (d.lat is number && d.lng is number
+              && d.lat >= -90 && d.lat <= 90 && d.lng >= -180 && d.lng <= 180);
+      }
+
+      function validShape(d) {
+        return d.keys().hasOnly(allowedKeys())
+          && d.keys().hasAll(['lid', 'mode', 'name', 'addr', 'by', 'lat', 'lng', 'active',
+                              'createdAt', 'updatedAt', 'expiresAt', 'h'])
+          && d.lid is string && d.lid.size() <= 20
+          && d.mode in ['pin', 'live']
+          && d.name is string && d.name.size() <= 120
+          && d.addr is string && d.addr.size() <= 300
+          && d.by is string && d.by.size() <= 40
+          && d.active is bool
+          && d.expiresAt is timestamp
+          && d.h is string && d.h.size() == 64
+          && validLocation(d);
+      }
+
+      // Read: only by exact ID, only before expiry. No listing.
+      allow get: if resource.data.expiresAt > request.time;
+      allow list: if false;
+
+      // Create: a fresh, active share with an expiry of at most 8 hours.
+      allow create: if shareId.size() >= 20 && shareId.size() <= 40
+        && validShape(request.resource.data)
+        && !('p' in request.resource.data)
+        && request.resource.data.active == true
+        && request.resource.data.lat is number
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(481, 'm');
+
+      // Update: only the holder of the current secret, only while active and not expired.
+      allow update: if resource.data.expiresAt > request.time
+        && resource.data.active == true
+        && validShape(request.resource.data)
+        && request.resource.data.p is string
+        && request.resource.data.p.size() == 64
+        && hashing.sha256(request.resource.data.p).toHexString().lower() == resource.data.h
+        && request.resource.data.h != resource.data.h
+        && request.resource.data.lid == resource.data.lid
+        && request.resource.data.mode == resource.data.mode
+        && request.resource.data.by == resource.data.by
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.expiresAt == resource.data.expiresAt
+        && request.resource.data.updatedAt == request.time
+        // Stopping must also wipe the coordinates.
+        && (request.resource.data.active == true
+            || (request.resource.data.lat == null && request.resource.data.lng == null));
+
+      // Nobody deletes from the app. TTL cleans up expired shares.
+      allow delete: if false;
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
