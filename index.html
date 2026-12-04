@@ -1775,6 +1775,7 @@ function MiniMap(el,lat,lng,z){
   if(window.ResizeObserver)new ResizeObserver(()=>draw()).observe(el);
   this.setView=function(a,b,c){if(Array.isArray(a)){S.lat=a[0];S.lng=a[1];if(b!=null)S.z=Math.round(b)}else{S.lat=a;S.lng=b;if(c!=null)S.z=Math.round(c)}draw();return this};
   this.getZoom=()=>S.z;
+  this.getCenter=()=>[S.lat,S.lng];
   this.panBy=function(dx,dy){pan(dx,dy)};
   this.on=function(ev,cb){if(ev==="click")S.click=cb;return this};
   this.invalidateSize=()=>draw();
@@ -1904,14 +1905,39 @@ function select(lat,lng,name,addr){
 $("btnChange").onclick=()=>{$("sQ").focus();$("hint").hidden=false;toast("Tap a new place on the map or search")};
 function hideRes(){$("sRes").style.display="none";$("sRes").innerHTML=""}
 let acT=0,acN=0,acList=[];
+const IN_BBOX="68.1,6.5,97.4,35.7";
+const KIND={village:"Village",hamlet:"Village",town:"Town",city:"City",suburb:"Area",neighbourhood:"Area",locality:"Locality",quarter:"Area",marketplace:"Market",mall:"Mall",
+  supermarket:"Shop",retail:"Market",commercial:"Market",district:"District",county:"Tehsil",state:"State",road:"Road",primary:"Road",secondary:"Road",tertiary:"Road",residential:"Street",
+  school:"School",college:"College",university:"University",hospital:"Hospital",clinic:"Clinic",place_of_worship:"Temple / Mosque",temple:"Temple",railway:"Railway",station:"Station",
+  bus_station:"Bus stand",bus_stop:"Bus stop",restaurant:"Restaurant",cafe:"Cafe",fuel:"Petrol pump",bank:"Bank",atm:"ATM",pharmacy:"Pharmacy",police:"Police",park:"Park",hotel:"Hotel"};
+const kindOf=v=>KIND[v]||"";
+function dKm(a,b,c,d){const r=x=>x*Math.PI/180,x=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 12742*Math.asin(Math.sqrt(x))}
+async function searchPlaces(q){
+  const m=st.maps.sel,z=m.getZoom(),c=m.getCenter(),near=z>=7&&c[0]>6&&c[0]<36&&c[1]>68&&c[1]<98;
+  const ph=fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(q)+"&limit=10&bbox="+IN_BBOX+(near?"&lat="+c[0].toFixed(4)+"&lon="+c[1].toFixed(4):""))
+    .then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>(j.features||[]).map(f=>{const p=f.properties||{},g=f.geometry&&f.geometry.coordinates||[];
+      const title=p.name||[p.housenumber,p.street].filter(Boolean).join(" ")||p.city||"";
+      const sub=[p.name&&p.street&&p.street!==p.name?p.street:"",p.locality,p.district,p.city!==title?p.city:"",p.county,p.state].filter((v,i,a)=>v&&a.indexOf(v)===i&&v!==title).join(", ");
+      return{lat:+g[1],lon:+g[0],title,sub,kind:kindOf(p.osm_value),display_name:[title,sub].filter(Boolean).join(", ")}}).filter(r=>r.title&&isFinite(r.lat)));
+  const nm=fetch("https://nominatim.openstreetmap.org/search?format=json&limit=8&countrycodes=in&accept-language=en&q="+encodeURIComponent(q))
+    .then(r=>{if(!r.ok)throw 0;return r.json()}).then(list=>list.map(r=>{const p=r.display_name.split(",").map(x=>x.trim());
+      return{lat:+r.lat,lon:+r.lon,title:p[0],sub:p.slice(1).filter(x=>x!=="India"&&!/^\d{6}$/.test(x)).join(", "),kind:kindOf(r.type)||kindOf(r.class),display_name:r.display_name}}));
+  const res=await Promise.allSettled([ph,nm]);
+  if(res.every(r=>r.status==="rejected"))throw new Error("offline");
+  const out=[];
+  for(const r of res)if(r.status==="fulfilled")for(const x of r.value){
+    if(!out.some(o=>o.title.toLowerCase()===x.title.toLowerCase()&&dKm(o.lat,o.lon,x.lat,x.lon)<1.5))out.push(x)}
+  return out.slice(0,10);
+}
 function suggest(q){
   const box=$("sRes"),id=++acN;box.style.display="block";
   const m=q.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
-  if(m&&Math.abs(m[1])<=90&&Math.abs(m[2])<=180){acList=[{lat:+m[1],lon:+m[2],display_name:""}];box.innerHTML='<button data-i="0"><b>Go to coordinates</b><br><span class="lbl">'+esc(m[1]+", "+m[2])+'</span></button>';return}
+  if(m&&Math.abs(m[1])<=90&&Math.abs(m[2])<=180){acList=[{lat:+m[1],lon:+m[2],display_name:"",title:"",sub:""}];box.innerHTML='<button data-i="0"><b>Go to coordinates</b><br><span class="lbl">'+esc(m[1]+", "+m[2])+'</span></button>';return}
   box.innerHTML='<button disabled style="display:flex;gap:10px;align-items:center"><span class="spin dk"></span>Searching…</button>';
-  fetch("https://nominatim.openstreetmap.org/search?format=json&limit=6&q="+encodeURIComponent(q)).then(r=>{if(!r.ok)throw 0;return r.json()}).then(list=>{
+  searchPlaces(q).then(list=>{
     if(id!==acN)return;acList=list;
-    box.innerHTML=list.length?list.map((r,i)=>{const p=r.display_name.split(",");return'<button data-i="'+i+'"><b>'+esc(p[0])+'</b><br><span class="lbl">'+esc(p.slice(1).join(",").trim())+'</span></button>'}).join(""):'<button disabled>No places found for "'+esc(q)+'"</button>';
+    box.innerHTML=list.length?list.map((r,i)=>'<button data-i="'+i+'"><b>'+esc(r.title)+'</b>'+(r.kind&&!r.title.toLowerCase().includes(r.kind.toLowerCase())?' <span class="st">'+esc(r.kind)+'</span>':'')+'<br><span class="lbl">'+esc(r.sub)+'</span></button>').join(""):
+      '<button disabled><b>No places found for "'+esc(q)+'"</b><br><span class="lbl">Try adding the district or state, e.g. "'+esc(q)+', Haryana". Or tap the exact spot on the map.</span></button>';
   }).catch(()=>{if(id===acN)box.innerHTML='<button disabled>Search failed — check your internet</button>'});
 }
 $("sRes").onclick=ev=>{const b=ev.target.closest("button[data-i]");if(!b)return;const r=acList[+b.dataset.i];if(!r)return;
