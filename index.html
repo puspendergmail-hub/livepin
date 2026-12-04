@@ -334,6 +334,7 @@ DEMO MODE  DEMO MODE</div><span class="dtag">DEMO MODE</span><b class="pop" styl
     <div class="card" id="rcLoad" hidden style="display:flex;align-items:center;gap:12px"><span class="spin dk"></span><div><b>Connecting to LivePin…</b><div class="lbl">Loading the shared location</div></div></div>
     <div class="card stopC" id="rcStop" hidden><h2 style="margin:0 0 4px;font-size:19px">Sharing stopped</h2><p class="lbl" style="margin:0" id="rcStopP">The sender stopped sharing their location.</p></div>
     <div id="rcBody">
+      <a class="btn pri big" id="rcGmTop" target="_blank" rel="noopener" style="margin-bottom:12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Open in Google Maps</a>
       <div class="sync" id="rcConn" hidden><i></i><span id="rcConnT"></span></div>
       <div class="sm" id="mapRcv" style="height:260px"></div>
       <div class="card">
@@ -1928,7 +1929,12 @@ $("btnStop").onclick=()=>stop("Sharing stopped");
 $("pvStop").onclick=()=>{stop("All sharing stopped");profile()};
 
 function linkFor(s){if(!hosted)return gmap(s.lat,s.lng);if(s.cloud&&s.cloud.state!=="error")return location.href.split("#")[0]+"#s="+s.cloud.tok;return location.href.split("#")[0]+"#r="+b64e({i:s.id,a:s.lat,o:s.lng,n:(s.name||"").slice(0,80),d:(s.addr||"").slice(0,140),m:s.mode,t:s.upd,e:s.exp,by:(st.name||"").slice(0,24)})}
-function msgFor(s){return"📍 "+(st.name?st.name+" shared":"Shared")+" a LivePin "+(s.mode==="live"?"live location":"location")+"\nID: "+s.id+(s.name?"\n"+s.name:"")+"\n"+linkFor(s)+"\nValid until "+tm(s.exp)}
+function msgFor(s){
+  const g=gmap(s.lat,s.lng),L=linkFor(s),live=s.mode==="live",lp=L!==g;
+  return"📍 "+(st.name?st.name+" shared ":"Shared ")+(live?"a live location":"a location")+(s.name?" — "+s.name:"")+
+    "\n\nOpen in Google Maps"+(live?" (position at "+tm(s.upd)+")":"")+":\n"+g+
+    (lp?"\n\n"+(live?"Follow live on LivePin":"View on LivePin")+":\n"+L:"")+
+    "\n\nID: "+s.id+" · valid until "+tm(s.exp)}
 function qr(text){const el=$("qr");try{const q=new QRLib(-1,0);q.addData(text);q.make();const n=q.getModuleCount();let p="";
   for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))p+="M"+c+" "+r+"h1v1h-1z";
   el.innerHTML='<svg viewBox="-1 -1 '+(n+2)+' '+(n+2)+'" shape-rendering="crispEdges"><rect x="-1" y="-1" width="'+(n+2)+'" height="'+(n+2)+'" fill="#fff"/><path d="'+p+'" fill="#1b1740"/></svg>'}catch(e){el.textContent="QR failed"}}
@@ -1946,7 +1952,7 @@ function render(soft){
   if(wait){$("qr").innerHTML='<div style="display:grid;place-items:center;height:100%"><span class="spin dk"></span></div>';lastQR=""}
   if(!on){$("qr").innerHTML='<div style="display:grid;place-items:center;height:100%;color:#999;font-size:12px">QR off</div>';lastQR=""}
   ["btnCopy","btnShare","cpId","btnQr"].forEach(id=>$(id).disabled=!on||wait);$("btnStop").disabled=!on;["btnWa","btnTg","btnSms","btnShare"].forEach(id=>$(id).classList.toggle("dis",!on||wait));$("btnGm").classList.toggle("dis",!on);
-  const M=msgFor(s);$("btnWa").href="https://wa.me/?text="+encodeURIComponent(M);$("btnTg").href="https://t.me/share/url?url="+encodeURIComponent(linkFor(s))+"&text="+encodeURIComponent(M.replace(linkFor(s),"").replace(/\n\n/g,"\n"));$("btnSms").href="sms:"+(/iPhone|iPad|iPod/.test(navigator.userAgent)?"&":"?")+"body="+encodeURIComponent(M);$("btnGm").href=gmap(s.lat,s.lng);
+  const M=msgFor(s);$("btnWa").href="https://wa.me/?text="+encodeURIComponent(M);$("btnTg").href="https://t.me/share/url?url="+encodeURIComponent(gmap(s.lat,s.lng))+"&text="+encodeURIComponent(M);$("btnSms").href="sms:"+(/iPhone|iPad|iPod/.test(navigator.userAgent)?"&":"?")+"body="+encodeURIComponent(M);$("btnGm").href=gmap(s.lat,s.lng);
   $("liveHint").textContent=!on?"Start a new share from Home.":(s.mode==="live"?(st.weak?"Weak GPS signal — still trying. ":"GPS is on. ")+(s.cloud&&s.cloud.state!=="error"?"Receivers follow your position live · updated ":"Each share or copy sends your position at that moment · updated ")+tm(s.upd):"This is the place you picked on the map.");
   if(!st.maps.share)st.maps.share=mk("mapShare",15);
   st.maps.share.invalidateSize();place("share",s.lat,s.lng,s.mode==="live"&&on,soft?st.maps.share.getZoom():15);
@@ -2029,7 +2035,7 @@ async function showCloudRcv(t){
       rcNotified=true;first=false;return}
     $("rcStop").hidden=true;$("rcBody").hidden=false;
     $("rcCoord").textContent=fx(d.lat)+", "+fx(d.lng);
-    $("rcGm").href=gmap(d.lat,d.lng);$("rcDir").href="https://www.google.com/maps/dir/?api=1&destination="+d.lat+","+d.lng;
+    $("rcGm").href=$("rcGmTop").href=gmap(d.lat,d.lng);$("rcDir").href="https://www.google.com/maps/dir/?api=1&destination="+d.lat+","+d.lng;
     if(!st.maps.rcv)st.maps.rcv=mk("mapRcv",16);
     st.maps.rcv.invalidateSize();place("rcv",d.lat,d.lng,d.mode==="live",first?16:st.maps.rcv.getZoom());
     first=false;rtick();
@@ -2042,7 +2048,7 @@ function showRcv(raw){
   const who=rc.by?rc.by:"Someone";
   $("rcTitle").textContent=who+" shared "+(rc.m==="live"?"a live location":"a location")+" with you";
   $("rcMeta").textContent=rc.m==="live"?"Position as of "+new Date(rc.t).toLocaleString():"A place the sender picked on the map";
-  $("rcGm").href=gmap(rc.a,rc.o);$("rcDir").href="https://www.google.com/maps/dir/?api=1&destination="+rc.a+","+rc.o;
+  $("rcGm").href=$("rcGmTop").href=gmap(rc.a,rc.o);$("rcDir").href="https://www.google.com/maps/dir/?api=1&destination="+rc.a+","+rc.o;
   rtick();
   if(Date.now()<=rc.e){if(!st.maps.rcv)st.maps.rcv=mk("mapRcv",15);place("rcv",rc.a,rc.o,false,15)}
 }

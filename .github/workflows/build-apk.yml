@@ -3,6 +3,7 @@ name: Build LivePin APK
 on:
   push:
     branches: [main]
+    paths: ['android/**', '.github/workflows/**']
   workflow_dispatch:
 
 permissions:
