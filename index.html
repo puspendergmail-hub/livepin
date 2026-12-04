@@ -1912,22 +1912,29 @@ const KIND={village:"Village",hamlet:"Village",town:"Town",city:"City",suburb:"A
   school:"School",college:"College",university:"University",hospital:"Hospital",clinic:"Clinic",place_of_worship:"Temple / Mosque",temple:"Temple",railway:"Railway",station:"Station",
   bus_station:"Bus stand",bus_stop:"Bus stop",restaurant:"Restaurant",cafe:"Cafe",fuel:"Petrol pump",bank:"Bank",atm:"ATM",pharmacy:"Pharmacy",police:"Police",park:"Park",hotel:"Hotel"};
 const kindOf=v=>KIND[v]||"";
+const SKIP_KEYS=["waterway","power","boundary","landuse","natural"];
+function nomi(q){return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=8&countrycodes=in&accept-language=en&q="+encodeURIComponent(q))
+  .then(r=>{if(!r.ok)throw 0;return r.json()}).then(list=>list.filter(r=>!SKIP_KEYS.includes(r.class)).map(r=>{const p=r.display_name.split(",").map(x=>x.trim());
+    return{lat:+r.lat,lon:+r.lon,title:p[0],sub:p.slice(1).filter(x=>x!=="India"&&!/^\d{6}$/.test(x)).join(", "),kind:kindOf(r.type)||kindOf(r.class),display_name:r.display_name}}))}
 function dKm(a,b,c,d){const r=x=>x*Math.PI/180,x=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 12742*Math.asin(Math.sqrt(x))}
 async function searchPlaces(q){
   const m=st.maps.sel,z=m.getZoom(),c=m.getCenter(),near=z>=7&&c[0]>6&&c[0]<36&&c[1]>68&&c[1]<98;
   const ph=fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(q)+"&limit=10&bbox="+IN_BBOX+(near?"&lat="+c[0].toFixed(4)+"&lon="+c[1].toFixed(4):""))
-    .then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>(j.features||[]).map(f=>{const p=f.properties||{},g=f.geometry&&f.geometry.coordinates||[];
+    .then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>(j.features||[]).filter(f=>{const p=f.properties||{};return(!p.countrycode||p.countrycode==="IN")&&!SKIP_KEYS.includes(p.osm_key)}).map(f=>{const p=f.properties||{},g=f.geometry&&f.geometry.coordinates||[];
       const title=p.name||[p.housenumber,p.street].filter(Boolean).join(" ")||p.city||"";
       const sub=[p.name&&p.street&&p.street!==p.name?p.street:"",p.locality,p.district,p.city!==title?p.city:"",p.county,p.state].filter((v,i,a)=>v&&a.indexOf(v)===i&&v!==title).join(", ");
       return{lat:+g[1],lon:+g[0],title,sub,kind:kindOf(p.osm_value),display_name:[title,sub].filter(Boolean).join(", ")}}).filter(r=>r.title&&isFinite(r.lat)));
-  const nm=fetch("https://nominatim.openstreetmap.org/search?format=json&limit=8&countrycodes=in&accept-language=en&q="+encodeURIComponent(q))
-    .then(r=>{if(!r.ok)throw 0;return r.json()}).then(list=>list.map(r=>{const p=r.display_name.split(",").map(x=>x.trim());
-      return{lat:+r.lat,lon:+r.lon,title:p[0],sub:p.slice(1).filter(x=>x!=="India"&&!/^\d{6}$/.test(x)).join(", "),kind:kindOf(r.type)||kindOf(r.class),display_name:r.display_name}}));
+  const nm=nomi(q);
   const res=await Promise.allSettled([ph,nm]);
   if(res.every(r=>r.status==="rejected"))throw new Error("offline");
   const out=[];
-  for(const r of res)if(r.status==="fulfilled")for(const x of r.value){
-    if(!out.some(o=>o.title.toLowerCase()===x.title.toLowerCase()&&dKm(o.lat,o.lon,x.lat,x.lon)<1.5))out.push(x)}
+  const add=x=>{if(!out.some(o=>o.title.toLowerCase()===x.title.toLowerCase()&&(o.sub===x.sub||dKm(o.lat,o.lon,x.lat,x.lon)<1.5)))out.push(x)};
+  for(const r of res)if(r.status==="fulfilled")r.value.forEach(add);
+  // Few hits for a multi-word name (e.g. "Kherki Daula")? Also look up the words on their own.
+  const words=q.trim().split(/\s+/).filter(w=>w.length>2);
+  if(out.length<3&&words.length>1){
+    for(const w of words.slice(0,2)){try{(await nomi(w)).forEach(add)}catch(e){}if(out.length>=8)break}
+  }
   return out.slice(0,10);
 }
 function suggest(q){
