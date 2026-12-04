@@ -2024,7 +2024,7 @@ function stop(m){if(!st.sess||!st.sess.active)return toast("Nothing is being sha
 $("btnStop").onclick=()=>stop("Sharing stopped");
 $("pvStop").onclick=()=>{stop("All sharing stopped");profile()};
 
-function linkFor(s){if(!hosted)return gmap(s.lat,s.lng);if(s.cloud&&s.cloud.state!=="error")return location.href.split("#")[0]+"#s="+s.cloud.tok;return location.href.split("#")[0]+"#r="+b64e({i:s.id,a:s.lat,o:s.lng,n:(s.name||"").slice(0,80),d:(s.addr||"").slice(0,140),m:s.mode,t:s.upd,e:s.exp,by:(st.name||"").slice(0,24)})}
+function linkFor(s){if(!hosted)return gmap(s.lat,s.lng);if(s.cloud&&s.cloud.state!=="error")return (location.origin+location.pathname)+"#s="+s.cloud.tok;return (location.origin+location.pathname)+"#r="+b64e({i:s.id,a:s.lat,o:s.lng,n:(s.name||"").slice(0,80),d:(s.addr||"").slice(0,140),m:s.mode,t:s.upd,e:s.exp,by:(st.name||"").slice(0,24)})}
 function msgFor(s){
   const g=gmap(s.lat,s.lng),L=linkFor(s),live=s.mode==="live",lp=L!==g;
   return"📍 "+(st.name?st.name+" shared ":"Shared ")+(live?"a live location":"a location")+(s.name?" — "+s.name:"")+
